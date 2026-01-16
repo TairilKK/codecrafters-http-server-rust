@@ -1,10 +1,23 @@
-use std::{net::TcpListener, thread};
+use std::{env::args, net::TcpListener, thread};
 
 mod http;
 
-use crate::http::{constants::HTTP_SERVER_ADDRES, lib::handle_client};
+use crate::http::{
+    constants::HTTP_SERVER_ADDRES,
+    lib::{CONFIG, handle_client},
+};
 
 fn main() {
+    let args: Vec<String> = args().collect();
+
+    for i in 0..args.len() {
+        if args[i] == "--directory" {
+            if let Some(value) = args.get(i + 1) {
+                CONFIG.set(value.clone()).unwrap();
+            }
+        }
+    }
+
     let listener = TcpListener::bind(HTTP_SERVER_ADDRES).expect("couldn't bind tcp listener");
     println!(
         "listening at {}",

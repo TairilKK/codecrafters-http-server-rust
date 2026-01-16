@@ -31,7 +31,7 @@ impl HttpRequestLine {
         let path = tokens[1].to_owned();
         assert!(
             path.chars()
-                .all(|p| p.is_alphanumeric() || p == '/' || p == '-'),
+                .all(|p| p.is_alphanumeric() || p == '/' || p == '-' || p == '_'),
             "Request path is invalid"
         );
 

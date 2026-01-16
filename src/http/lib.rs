@@ -1,12 +1,16 @@
 use std::{
+    fs,
     io::{Read, Write},
     net::TcpStream,
+    sync::OnceLock,
 };
 
 use crate::http::{
     http_request::HttpRequest,
     http_response::{HttpResponse, HttpResponseCode},
 };
+
+pub static CONFIG: OnceLock<String> = OnceLock::new();
 
 pub fn handle_client(mut stream: &TcpStream) {
     // Read
@@ -48,6 +52,23 @@ fn get_response(request: &HttpRequest) -> Vec<u8> {
         response.body = Some(user_agent);
 
         return response.build();
+    } else if let Some(file_name) = path.strip_prefix("/files/") {
+        let directory = CONFIG.get().unwrap();
+        let file_path = format!("{}{}", directory, file_name);
+        if let Ok(file_content) = fs::read_to_string(file_path) {
+            let mut response = HttpResponse::new(HttpResponseCode::Ok);
+            response.add_header(
+                "Content-Type".to_string(),
+                "application/octet-stream".to_string(),
+            );
+            response.add_header("Content-Length".to_string(), file_content.len().to_string());
+
+            response.body = Some(file_content);
+
+            return response.build();
+        } else {
+            return HttpResponse::new(HttpResponseCode::NotFound).build();
+        }
     } else {
         return HttpResponse::new(HttpResponseCode::NotFound).build();
     }
