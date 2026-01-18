@@ -6,6 +6,7 @@ use crate::http::constants::{CRLF, HTTP_HEADER_SERPARATOR};
 pub enum HttpResponseCode {
     Ok,
     NotFound,
+    Created,
 }
 
 pub struct HttpResponse {
@@ -98,6 +99,7 @@ impl HttpResponse {
         let mut response: String = String::from("HTTP/1.1 ");
         response.push_str(match self.code {
             HttpResponseCode::Ok => "200 OK",
+            HttpResponseCode::Created => "201 Created",
             HttpResponseCode::NotFound => "404 Not Found",
         });
         response.push_str(CRLF);
@@ -136,6 +138,17 @@ fn build_for_not_found_should_create_correct_response() {
     assert_eq!(
         response.build(),
         b"HTTP/1.1 404 Not Found\r\n\r\n",
+        "Incorrect response"
+    );
+}
+
+#[test]
+fn build_for_created_should_create_correct_response() {
+    let response = HttpResponse::new(HttpResponseCode::Created);
+
+    assert_eq!(
+        response.build(),
+        b"HTTP/1.1 201 Created\r\n\r\n",
         "Incorrect response"
     );
 }

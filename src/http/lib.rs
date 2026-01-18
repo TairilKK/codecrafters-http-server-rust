@@ -27,51 +27,74 @@ pub fn handle_client(mut stream: &TcpStream) {
 
 fn get_response(request: &HttpRequest) -> Vec<u8> {
     let path = request.request_line.path.to_owned();
+    let method = request.request_line.method.to_owned();
 
-    if path == "/" {
-        let response = HttpResponse::new(HttpResponseCode::Ok);
-        return response.build();
-    } else if let Some(body) = path.strip_prefix("/echo/") {
-        let content_length = body.len();
+    if method == String::from("GET") {
+        if path == "/" {
+            return HttpResponse::new(HttpResponseCode::Ok).build();
+        } else if let Some(body) = path.strip_prefix("/echo/") {
+            let content_length: usize = body.len();
 
-        let mut response = HttpResponse::new(HttpResponseCode::Ok);
+            let mut response: HttpResponse = HttpResponse::new(HttpResponseCode::Ok);
 
-        /* NOTE: Refactor to something like add_text_plain */
-        response.add_header("Content-Type".to_string(), "text/plain".to_string());
-        response.add_header("Content-Length".to_string(), content_length.to_string());
-        response.body = Some(body.to_string());
-
-        return response.build();
-    } else if path.starts_with("/user-agent") {
-        let user_agent = request.headers["User-Agent"].to_owned();
-
-        let mut response = HttpResponse::new(HttpResponseCode::Ok);
-        response.add_header("Content-Type".to_string(), "text/plain".to_string());
-        response.add_header("Content-Length".to_string(), user_agent.len().to_string());
-
-        response.body = Some(user_agent);
-
-        return response.build();
-    } else if let Some(file_name) = path.strip_prefix("/files/") {
-        let directory = CONFIG.get().unwrap();
-        let file_path = format!("{}{}", directory, file_name);
-        if let Ok(file_content) = fs::read_to_string(file_path) {
-            let mut response = HttpResponse::new(HttpResponseCode::Ok);
-            response.add_header(
-                "Content-Type".to_string(),
-                "application/octet-stream".to_string(),
-            );
-            response.add_header("Content-Length".to_string(), file_content.len().to_string());
-
-            response.body = Some(file_content);
+            /* NOTE: Refactor to something like add_text_plain */
+            response.add_header("Content-Type".to_string(), "text/plain".to_string());
+            response.add_header("Content-Length".to_string(), content_length.to_string());
+            response.body = Some(body.to_string());
 
             return response.build();
-        } else {
+        } else if path.starts_with("/user-agent") {
+            let user_agent = request.headers["User-Agent"].to_owned();
+
+            let mut response = HttpResponse::new(HttpResponseCode::Ok);
+            response.add_header("Content-Type".to_string(), "text/plain".to_string());
+            response.add_header("Content-Length".to_string(), user_agent.len().to_string());
+
+            response.body = Some(user_agent);
+
+            return response.build();
+        } else if let Some(file_name) = path.strip_prefix("/files/") {
+            let directory = CONFIG.get().unwrap();
+            let file_path = format!("{}{}", directory, file_name);
+            if let Ok(file_content) = fs::read_to_string(file_path) {
+                let mut response = HttpResponse::new(HttpResponseCode::Ok);
+                response.add_header(
+                    "Content-Type".to_string(),
+                    "application/octet-stream".to_string(),
+                );
+                response.add_header("Content-Length".to_string(), file_content.len().to_string());
+
+                response.body = Some(file_content);
+
+                return response.build();
+            } else {
+                return HttpResponse::new(HttpResponseCode::NotFound).build();
+            }
+        }
+    }
+    // POST
+    if method == String::from("POST") {
+        if let Some(file_name) = path.strip_prefix("/files/") {
+            if request.headers.contains_key("Content-Type")
+                && request.headers["Content-Type"] == "application/octet-stream"
+                && request.headers.contains_key("Content-Length")
+                && let Ok(content_length) = request.headers["Content-Length"].parse::<usize>()
+                && let Some(body) = request.body.to_owned()
+            {
+                let directory = CONFIG.get().unwrap();
+                let file_path = format!("{}{}", directory, file_name);
+
+                let _ = fs::write(file_path, &body[0..content_length]);
+
+                return HttpResponse::new(HttpResponseCode::Created).build();
+            }
+
             return HttpResponse::new(HttpResponseCode::NotFound).build();
         }
-    } else {
         return HttpResponse::new(HttpResponseCode::NotFound).build();
     }
+
+    return HttpResponse::new(HttpResponseCode::NotFound).build();
 }
 
 fn read_request(mut stream: &TcpStream) -> String {

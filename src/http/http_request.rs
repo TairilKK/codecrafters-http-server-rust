@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::http::constants::{CRLF, HTTP_HEADER_SERPARATOR, HTTP_SEPARATOR};
 
-// TODO: Getters
+#[allow(dead_code)]
 pub struct HttpRequestLine {
     pub method: String,
     pub path: String,
